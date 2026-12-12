@@ -1,0 +1,56 @@
+name: MK1Hook Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MK1Hook - Release x64
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build solution
+        shell: pwsh
+        run: |
+          msbuild MK1Hook.sln `
+            /m `
+            /p:Configuration=Release `
+            /p:Platform=x64 `
+            /verbosity:minimal
+
+      - name: Find ASI output
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Filter *.asi -Recurse |
+            Where-Object { $_.FullName -notmatch '\\.git\\' }
+
+          if (-not $files) {
+            Write-Error "No ASI output was generated."
+            exit 1
+          }
+
+          $files | ForEach-Object {
+            Write-Host "Found: $($_.FullName)"
+          }
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MK1Hook-Release-x64
+          path: '**/*.asi'
+          if-no-files-found: error
